@@ -329,21 +329,22 @@ p,li,h1,h2,h3{text-wrap:pretty}
     });
   }
 
-  function render(c) {
-    var ids = list(c);
-    var hero = ids[0];
-    var rest = ids.slice(1);
-    var pool = D.S[c === 'b' ? 'f' : 'b'].concat(D.S.alt).filter(function (k) { var t = D.T[k]; return ids.indexOf(k) < 0 && !(t[6] && flags.indexOf(t[6]) > -1); });
-    rest = rest.concat(pool.slice(0, Math.max(0, 8 - rest.length)));
-    $('p27-hero-media').innerHTML = tile(hero, true);
-    $('p27-grid').innerHTML = rest.map(function (k) { return tile(k, false); }).join('');
+  var heroKey = null;
+  function grid(c) {
+    var ids = list(c).filter(function (k) { return k !== heroKey; });
+    var pool = D.S[c === 'b' ? 'f' : 'b'].concat(D.S.alt).filter(function (k) { var t = D.T[k]; return k !== heroKey && ids.indexOf(k) < 0 && !(t[6] && flags.indexOf(t[6]) > -1); });
+    ids = ids.concat(pool).slice(0, 8);
+    $('p27-grid').innerHTML = ids.map(function (k) { return tile(k, false); }).join('');
     $('p27-work-t').textContent = (c === 'b' ? '뷰티' : '패션') + ' 브랜드와 함께한 팝업 · 행사 · 라이브';
     Array.prototype.forEach.call(document.querySelectorAll('.p27-tab'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-cat') === c ? 'true' : 'false'); });
-    wire(document);
+    wire($('p27-grid'));
   }
-  render(cat);
+  heroKey = list(cat)[0];
+  $('p27-hero-media').innerHTML = tile(heroKey, true);
+  wire($('p27-hero-media'));
+  grid(cat);
   Array.prototype.forEach.call(document.querySelectorAll('.p27-tab'), function (b) {
-    b.addEventListener('click', function () { render(b.getAttribute('data-cat')); });
+    b.addEventListener('click', function () { grid(b.getAttribute('data-cat')); });
   });
 
   var cta = $('p27-cta'), inq = $('inquiry'), hc = $('p27-hero-cta');
