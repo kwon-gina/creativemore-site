@@ -56,6 +56,9 @@ services:
         source: /work/brand-editorial
         destination: /work/brand-editorial/
       - type: redirect
+        source: /work/handsome-fun-store
+        destination: /work/handsome-fun-store/
+      - type: redirect
         source: /work/cass-fan-base-camp
         destination: /work/cass-fan-base-camp/
       - type: redirect
