@@ -8,6 +8,7 @@
    광고 유입이면 ad(광고 ID = utm_content) · plat(ig · fb 등 = utm_source)도 포함, 세션 동안 유지
    DM · 메일 제안 페이지(/2027/?b=브랜드코드, 메일은 &s=mail): 위 이벤트 이름 앞에 DM_ · Mail_ 을 붙이고,
    방문마다 DM_Visit + 브랜드별 DM_V_<코드> (메일은 Mail_Visit · Mail_V_<코드>), 이벤트마다 brand 포함
+   문의 폼 입력 시작 시 브랜드별 DM_F_<코드> (입력 내용은 기록하지 않음, 링크의 브랜드 코드만)
    Clarity: CLARITY_ID 에 프로젝트 ID를 넣으면 히트맵 · 세션 녹화도 같이 켜짐 (파일 내용이 바뀌면 해시 파일명도 새로) */
 (function () {
   'use strict';
@@ -147,7 +148,7 @@
   /* contact form: start · submit · lead (dc-lite.js shows "접수 완료" in the form's status line on success) */
   var form = document.querySelector('form[aria-label="프로젝트 문의"]');
   if (form) {
-    form.addEventListener('input', function () { once(PFX + 'FormStart'); }, true);
+    form.addEventListener('input', function () { once(PFX + 'FormStart'); if (PFX) { once(PFX + 'F_' + (BRAND || 'none')); } }, true);
     var bs = form.querySelectorAll('button[type="button"]'), btn = bs[bs.length - 1];
     /* capture on the form runs before dc-lite.js's own click handler disables the button */
     form.addEventListener('click', function (e) {
