@@ -6,6 +6,8 @@
    - FormStart · FormSubmit · Lead: 프로젝트 문의 폼 입력 시작 · 전송 · 접수 완료
    이벤트마다 page(주소) · page_type · src(유입: meta_ad = 광고 클릭, utm_source 값, 리퍼러 도메인, direct) 포함,
    광고 유입이면 ad(광고 ID = utm_content) · plat(ig · fb 등 = utm_source)도 포함, 세션 동안 유지
+   DM · 메일 제안 페이지(/2027/?b=브랜드코드, 메일은 &s=mail): 위 이벤트 이름 앞에 DM_ · Mail_ 을 붙이고,
+   방문마다 DM_Visit + 브랜드별 DM_V_<코드> (메일은 Mail_Visit · Mail_V_<코드>), 이벤트마다 brand 포함
    Clarity: CLARITY_ID 에 프로젝트 ID를 넣으면 히트맵 · 세션 녹화도 같이 켜짐 (파일 내용이 바뀌면 해시 파일명도 새로) */
 (function () {
   'use strict';
@@ -33,22 +35,26 @@
     if (!m) { return ''; }
     try { return decodeURIComponent(m[1]).slice(0, 40); } catch (err) { return m[1].slice(0, 40); }
   }
-  var AD = '', PLAT = '';
+  var AD = '', PLAT = '', BRAND = '';
   function readSrc() {
     var q = location.search || '', src = '', us = param(q, 'utm_source');
-    try { src = sessionStorage.getItem('cnm_src') || ''; AD = sessionStorage.getItem('cnm_ad') || ''; PLAT = sessionStorage.getItem('cnm_plat') || ''; } catch (err) {}
-    if (/[?&]fbclid=/.test(q) || (/^(ig|fb|an|msg|facebook|instagram|meta)$/i.test(us) && /paid/i.test(param(q, 'utm_medium')))) {
-      src = 'meta_ad'; AD = param(q, 'utm_content') || AD; PLAT = us || PLAT;
+    try { src = sessionStorage.getItem('cnm_src') || ''; AD = sessionStorage.getItem('cnm_ad') || ''; PLAT = sessionStorage.getItem('cnm_plat') || ''; BRAND = sessionStorage.getItem('cnm_brand') || ''; } catch (err) {}
+    if (pageType === 'proposal_2027' && param(q, 'b')) {
+      src = param(q, 's').toLowerCase() === 'mail' ? 'mail' : 'dm';
+      BRAND = param(q, 'b').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 40); AD = ''; PLAT = '';
+    } else if (/[?&]fbclid=/.test(q) || (/^(ig|fb|an|msg|facebook|instagram|meta)$/i.test(us) && /paid/i.test(param(q, 'utm_medium')))) {
+      src = 'meta_ad'; AD = param(q, 'utm_content') || AD; PLAT = us || PLAT; BRAND = '';
     } else if (us) {
-      src = us; AD = param(q, 'utm_content'); PLAT = '';
+      src = us; AD = param(q, 'utm_content'); PLAT = ''; BRAND = '';
     } else if (!src) {
       var h = (document.referrer || '').split('/')[2] || '';
       src = !h ? 'direct' : (/creativemore\.co\.kr$|onrender\.com$/.test(h) ? 'internal' : h.replace(/^www\./, '').slice(0, 40));
     }
-    try { sessionStorage.setItem('cnm_src', src); sessionStorage.setItem('cnm_ad', AD); sessionStorage.setItem('cnm_plat', PLAT); } catch (err) {}
+    try { sessionStorage.setItem('cnm_src', src); sessionStorage.setItem('cnm_ad', AD); sessionStorage.setItem('cnm_plat', PLAT); sessionStorage.setItem('cnm_brand', BRAND); } catch (err) {}
     return src;
   }
   var SRC = readSrc();
+  var PFX = pageType === 'proposal_2027' ? (SRC === 'mail' ? 'Mail_' : 'DM_') : '';
 
   if (CLARITY_ID) {
     (function (c, l, a, r, i, t, y) {
@@ -63,12 +69,16 @@
     var p = { page: path, page_type: pageType, src: SRC }, k;
     if (AD) { p.ad = AD; }
     if (PLAT) { p.plat = PLAT; }
+    if (BRAND) { p.brand = BRAND; }
     if (extra) { for (k in extra) { if (Object.prototype.hasOwnProperty.call(extra, k)) { p[k] = extra[k]; } } }
     try { window.fbq(standard ? 'track' : 'trackCustom', name, p); } catch (err) {}
     if (window.clarity) { try { window.clarity('event', name); } catch (err) {} }
   }
   var fired = {};
   function once(name, extra, standard) { if (fired[name]) { return; } fired[name] = 1; send(name, extra, standard); }
+
+  /* DM · mail proposal page: one visit event + one per-brand visit event */
+  if (PFX) { send(PFX + 'Visit'); send(PFX + 'V_' + (BRAND || 'none')); }
 
   /* home sections + scroll depth */
   var HOME = ['Home1_Hero', 'Home2_Intro', 'Home3_Numbers', 'Home4_SelectedWork', 'Home5_ATLBTL', 'Home6_Clients', 'Home7_Contact'];
@@ -94,7 +104,7 @@
     if (h - vh > 80) {
       var pct = (y + vh) / h * 100;
       for (var j = 0; j < DEPTHS.length; j++) {
-        if (pct >= (DEPTHS[j] === 100 ? 98 : DEPTHS[j])) { once('Scroll' + DEPTHS[j], { depth: DEPTHS[j] }); }
+        if (pct >= (DEPTHS[j] === 100 ? 98 : DEPTHS[j])) { once(PFX + 'Scroll' + DEPTHS[j], { depth: DEPTHS[j] }); }
       }
     }
   }
@@ -112,7 +122,7 @@
   setInterval(function () {
     if (document.visibilityState && document.visibilityState !== 'visible') { return; }
     vis += 1;
-    for (var i = 0; i < STAY.length; i++) { if (vis === STAY[i]) { send('Stay' + STAY[i] + 's', { seconds: STAY[i] }); } }
+    for (var i = 0; i < STAY.length; i++) { if (vis === STAY[i]) { send(PFX + 'Stay' + STAY[i] + 's', { seconds: STAY[i] }); } }
   }, 1000);
 
   /* clicks: contact · work detail · outbound */
@@ -120,35 +130,35 @@
     var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
     if (!a) { return; }
     var href = a.getAttribute('href') || '';
-    if (/^mailto:/i.test(href)) { send('ClickContact', { label: 'email' }); return; }
-    if (/^tel:/i.test(href)) { send('ClickContact', { label: 'phone' }); return; }
+    if (/^mailto:/i.test(href)) { send(PFX + 'ClickContact', { label: 'email' }); return; }
+    if (/^tel:/i.test(href)) { send(PFX + 'ClickContact', { label: 'phone' }); return; }
     var u;
     try { u = new URL(href, location.href); } catch (err) { return; }
     if (!/^https?:$/.test(u.protocol)) { return; }
-    if (u.host !== location.host && !/(^|\.)creativemore\.co\.kr$/.test(u.hostname)) { send('ClickOut', { label: u.hostname.replace(/^www\./, '') }); return; }
+    if (u.host !== location.host && !/(^|\.)creativemore\.co\.kr$/.test(u.hostname)) { send(PFX + 'ClickOut', { label: u.hostname.replace(/^www\./, '') }); return; }
     if (/^\/contact\/?$/.test(u.pathname)) {
-      send('ClickContact', { label: (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'contact' });
+      send(PFX + 'ClickContact', { label: (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'contact' });
       return;
     }
     var w = /^\/work\/([^\/]+)\/?$/.exec(u.pathname);
-    if (w) { send('ClickWork', { label: w[1] }); }
+    if (w) { send(PFX + 'ClickWork', { label: w[1] }); }
   }, true);
 
   /* contact form: start · submit · lead (dc-lite.js shows "접수 완료" in the form's status line on success) */
   var form = document.querySelector('form[aria-label="프로젝트 문의"]');
   if (form) {
-    form.addEventListener('input', function () { once('FormStart'); }, true);
+    form.addEventListener('input', function () { once(PFX + 'FormStart'); }, true);
     var bs = form.querySelectorAll('button[type="button"]'), btn = bs[bs.length - 1];
     /* capture on the form runs before dc-lite.js's own click handler disables the button */
     form.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('button') : null;
       if (!btn || b !== btn || btn.disabled) { return; }
-      if (!form.checkValidity || form.checkValidity()) { send('FormSubmit'); }
+      if (!form.checkValidity || form.checkValidity()) { send(PFX + 'FormSubmit'); }
     }, true);
     if (window.MutationObserver) {
       var mo = new MutationObserver(function () {
         var st = form.querySelector('[role="status"]');
-        if (st && /접수 완료/.test(st.textContent || '')) { once('Lead', { content_name: '프로젝트 문의' }, true); mo.disconnect(); }
+        if (st && /접수 완료/.test(st.textContent || '')) { once('Lead', { content_name: PFX ? '2027 제안 문의' : '프로젝트 문의' }, true); if (PFX) { once(PFX + 'Lead'); } mo.disconnect(); }
       });
       mo.observe(form, { childList: true, subtree: true, characterData: true });
     }
